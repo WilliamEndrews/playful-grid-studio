@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep the canvas lifecycle in `useFluidMeshEngine` and deterministic physics in `src/lib/fluid/physics.ts`; this isolates animation from React renders and enables rule-level tests.
+- Draw original mesh icons using cached Canvas Path2D sprites; this keeps the hand-drawn assets sharp without repeated vector rendering per frame.
+- Read the Canvas palette from global CSS tokens and listen to pointer events on window; this preserves theme consistency and interactions over the page interface.
