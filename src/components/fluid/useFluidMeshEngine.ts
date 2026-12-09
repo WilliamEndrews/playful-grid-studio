@@ -1,7 +1,8 @@
 import { useEffect, useRef, useCallback, type RefObject } from 'react';
 import { DOODLE_PATHS } from '@/lib/fluid/icons';
 import { stepNode, repelNode, type MeshNode } from '@/lib/fluid/physics';
-export interface MeshSettings { viscosity: number; force: number; connection: number; dark: boolean }
+import { getIconStrokeWidth, getMeshLayout } from '@/lib/fluid/settings';
+export interface MeshSettings { viscosity: number; force: number; connection: number; density: number; strokeWeight: number; dark: boolean }
 export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null>, settings: MeshSettings) {
   const settingsRef = useRef(settings);
   const pulseRef = useRef<(x?: number, y?: number) => void>(() => {});
@@ -12,8 +13,10 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
     let width = 0, height = 0, frame = 0, lastTime = 0, previousTheme: boolean | null = null;
+    let previousDensity: number | null = null, previousStrokeWeight: number | null = null;
     let nodes: MeshNode[] = [];
     let sprites: HTMLCanvasElement[] = [];
+    let iconSize = 68;
     let ink = '', line = '', waveColor = '';
     const waves: { x: number; y: number; radius: number; strength: number }[] = [];
     const pointer = { x: -1000, y: -1000, active: false };
@@ -33,7 +36,7 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
         s.fillStyle = fills[i % fills.length] ?? ink;
         // An intentionally off-register wash behind each original line drawing.
         s.beginPath(); s.ellipse(25, 25, 18, 17, i * 0.4, 0, Math.PI * 2); s.fill();
-        s.strokeStyle = ink; s.lineWidth = 1.25; s.lineCap = 'round'; s.lineJoin = 'round';
+        s.strokeStyle = ink; s.lineWidth = getIconStrokeWidth(settingsRef.current.strokeWeight); s.lineCap = 'round'; s.lineJoin = 'round';
         s.stroke(new Path2D(source));
         return sprite;
       });
@@ -44,12 +47,14 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
       ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const spacing = width < 600 ? 125 : 150;
+      const layout = getMeshLayout(width, settingsRef.current.density);
+      const spacing = layout.spacing;
+      iconSize = layout.iconSize;
       const columns = Math.ceil(width / spacing); const rows = Math.ceil(height / spacing);
       nodes = [];
       for (let row = 0; row <= rows; row++) for (let col = 0; col <= columns; col++) {
-        const x = col * spacing + (Math.random() - 0.5) * spacing * 0.44;
-        const y = row * spacing + (Math.random() - 0.5) * spacing * 0.44;
+        const x = col * spacing + (Math.random() - 0.5) * spacing * layout.jitter;
+        const y = row * spacing + (Math.random() - 0.5) * spacing * layout.jitter;
         nodes.push({ x, y, originX: x, originY: y, vx: 0, vy: 0, rotation: 0, phase: Math.random() * 6.28, icon: (row * 7 + col * 3) % 10 });
       }
     }
@@ -70,7 +75,10 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
       if (!ctx) return;
       const delta = lastTime ? Math.min((time - lastTime) / 16.667, 2) : 1; lastTime = time;
       const config = settingsRef.current;
-      if (previousTheme !== config.dark) { palette(); previousTheme = config.dark; }
+      if (previousDensity !== config.density) { resize(); previousDensity = config.density; }
+      if (previousTheme !== config.dark || previousStrokeWeight !== config.strokeWeight) {
+        palette(); previousTheme = config.dark; previousStrokeWeight = config.strokeWeight;
+      }
       ctx.clearRect(0, 0, width, height);
       for (const wave of waves) { wave.radius += 7 * delta; wave.strength *= Math.pow(0.985, delta); }
       for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; if (w && (w.radius > Math.hypot(width, height) || w.strength < 0.08)) waves.splice(i, 1); }
@@ -107,8 +115,7 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
       for (const node of nodes) {
         const sprite = sprites[node.icon]; if (!sprite) continue;
         ctx.save(); ctx.globalAlpha = visibility(node.x, node.y); ctx.translate(node.x, node.y); ctx.rotate(node.rotation);
-        const size = width < 600 ? 57 : 68;
-        ctx.drawImage(sprite, -size / 2, -size / 2, size, size); ctx.restore();
+        ctx.drawImage(sprite, -iconSize / 2, -iconSize / 2, iconSize, iconSize); ctx.restore();
       }
       ctx.globalAlpha = 1;
       frame = requestAnimationFrame(draw);
