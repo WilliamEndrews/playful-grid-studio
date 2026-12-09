@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, ArrowRight, Sparkles, SlidersHorizontal, Minus, RotateCcw, Zap, Moon, Sun, MoveUpRight, Asterisk } from 'lucide-react';
+import { ArrowUpRight, ArrowRight, Sparkles, SlidersHorizontal, Minus, RotateCcw, Zap, Moon, Sun, MoveUpRight, Asterisk, CircuitBoard, Hexagon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -18,7 +18,7 @@ export const Route = createFileRoute('/')({
   ] }),
   component: Index,
 });
-const INITIAL: MeshSettings = { viscosity: 90, force: 50, connection: 220, density: 0, strokeWeight: 100, dark: false };
+const INITIAL: MeshSettings = { viscosity: 90, force: 50, connection: 220, density: 0, strokeWeight: 100, dark: false, pattern: 'doodles' };
 function Index() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [settings, setSettings] = useState<MeshSettings>(INITIAL);
@@ -74,11 +74,16 @@ function Index() {
           {panelOpen && <Button variant="ghost" size="icon" aria-label="Recolher playground" title="Recolher playground" onClick={() => setPanelOpen(false)}><Minus /></Button>}
         </div>
         {panelOpen && <div id="playground-settings" className="panel-body">
-          <div className="control"><label id="viscosity-label">Viscosidade <span>{settings.viscosity}%</span></label><Slider aria-labelledby="viscosity-label" min={80} max={96} step={1} value={[settings.viscosity]} onValueChange={([value]) => { if (value !== undefined) setSettings(s => ({ ...s, viscosity: value })); }} /></div>
+          <div className="control"><label id="viscosity-label">Viscosidade <span>{settings.viscosity > 100 ? 'Gel · ' : ''}{settings.viscosity}%</span></label><Slider aria-labelledby="viscosity-label" min={80} max={200} step={1} value={[settings.viscosity]} onValueChange={([value]) => { if (value !== undefined) setSettings(s => ({ ...s, viscosity: value })); }} /></div>
           <div className="control"><label id="force-label">Força do cursor <span>{settings.force}%</span></label><Slider aria-labelledby="force-label" min={10} max={100} step={1} value={[settings.force]} onValueChange={([value]) => { if (value !== undefined) setSettings(s => ({ ...s, force: value })); }} /></div>
           <div className="control"><label id="connection-label">Raio de conexão <span>{settings.connection} px</span></label><Slider aria-labelledby="connection-label" min={100} max={350} step={10} value={[settings.connection]} onValueChange={([value]) => { if (value !== undefined) setSettings(s => ({ ...s, connection: value })); }} /></div>
-          <div className="control"><label id="density-label">Ícones por m² <span>{settings.density}%</span></label><Slider aria-labelledby="density-label" min={0} max={100} step={5} value={[settings.density]} onValueChange={([value]) => { if (value !== undefined) setSettings(s => ({ ...s, density: value })); }} /></div>
+          <div className="control"><label id="density-label">Ícones por m² <span>{settings.density}%</span></label><Slider aria-labelledby="density-label" min={0} max={200} step={5} value={[settings.density]} onValueChange={([value]) => { if (value !== undefined) setSettings(s => ({ ...s, density: value })); }} /></div>
           <div className="control"><label id="stroke-label">Peso do traço <span>{settings.strokeWeight}%</span></label><Slider aria-labelledby="stroke-label" min={100} max={250} step={10} value={[settings.strokeWeight]} onValueChange={([value]) => { if (value !== undefined) setSettings(s => ({ ...s, strokeWeight: value })); }} /></div>
+          <div className="pattern-control"><label id="pattern-label">Padrão da malha</label><div role="group" aria-labelledby="pattern-label" className="pattern-options">
+            <Button variant={settings.pattern === 'doodles' ? 'editorial' : 'ghost'} size="icon" aria-label="Padrão Desenhos" aria-pressed={settings.pattern === 'doodles'} title="Desenhos" onClick={() => setSettings(s => ({ ...s, pattern: 'doodles' }))}><Sparkles size={17} /></Button>
+            <Button variant={settings.pattern === 'circuits' ? 'editorial' : 'ghost'} size="icon" aria-label="Padrão Circuitos" aria-pressed={settings.pattern === 'circuits'} title="Circuitos" onClick={() => setSettings(s => ({ ...s, pattern: 'circuits' }))}><CircuitBoard size={17} /></Button>
+            <Button variant={settings.pattern === 'honeycomb' ? 'editorial' : 'ghost'} size="icon" aria-label="Padrão Colmeia" aria-pressed={settings.pattern === 'honeycomb'} title="Colmeia" onClick={() => setSettings(s => ({ ...s, pattern: 'honeycomb' }))}><Hexagon size={17} /></Button>
+          </div></div>
           <div className="theme-row"><label htmlFor="blueprint"><span>{settings.dark ? <Moon size={14} /> : <Sun size={14} />}{settings.dark ? 'Blueprint' : 'Papel creme'}</span></label><Switch id="blueprint" aria-label="Alternar tema blueprint" checked={settings.dark} onCheckedChange={dark => setSettings(s => ({ ...s, dark }))} /></div>
           <div className="panel-actions"><Button variant="editorial" className="pulse-button" onClick={energy}><Zap size={14} />{pulsing ? 'Energia em movimento' : 'Pulso de energia'}</Button><Button variant="ghost" size="icon" aria-label="Restaurar ajustes" title="Restaurar ajustes" onClick={() => setSettings(INITIAL)}><RotateCcw size={14} /></Button></div>
         </div>}

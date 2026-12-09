@@ -123,6 +123,11 @@ h1 em { font-weight: 400; }
 .panel-toggle { justify-content: flex-start; gap: 9px; font-size: 12px; height: 32px; padding: 0 8px; }
 .panel-live { width: 5px; height: 5px; margin-left: 14px; }
 .panel-heading > button:last-child:not(:first-child) { width: 27px; height: 27px; color: var(--muted-foreground); }
+.pattern-control { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+.pattern-control label { font-size: 10px; }
+.pattern-options { display: flex; gap: 4px; }
+.pattern-options button { width: 30px; height: 30px; border-radius: 4px; }
+.playground.is-open { max-height: calc(100svh - 120px); overflow-y: auto; }
 .panel-body { border-top: 1px solid var(--border); padding: 18px 17px 14px; animation: panel-in 180ms ease-out; }
 .control { margin-bottom: 21px; }
 .control label { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 10px; }

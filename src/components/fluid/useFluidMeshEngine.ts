@@ -1,8 +1,8 @@
 import { useEffect, useRef, useCallback, type RefObject } from 'react';
-import { DOODLE_PATHS } from '@/lib/fluid/icons';
-import { stepNode, repelNode, type MeshNode } from '@/lib/fluid/physics';
-import { getIconStrokeWidth, getMeshLayout } from '@/lib/fluid/settings';
-export interface MeshSettings { viscosity: number; force: number; connection: number; density: number; strokeWeight: number; dark: boolean }
+import { getPatternPaths } from '@/lib/fluid/icons';
+import { stepNode, repelNode, getMaterialResponse, type MeshNode } from '@/lib/fluid/physics';
+import { getIconStrokeWidth, getMeshLayout, type MeshPattern } from '@/lib/fluid/settings';
+export interface MeshSettings { viscosity: number; force: number; connection: number; density: number; strokeWeight: number; dark: boolean; pattern: MeshPattern }
 export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null>, settings: MeshSettings) {
   const settingsRef = useRef(settings);
   const pulseRef = useRef<(x?: number, y?: number) => void>(() => {});
@@ -14,6 +14,7 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
     if (!canvas || !ctx) return;
     let width = 0, height = 0, frame = 0, lastTime = 0, previousTheme: boolean | null = null;
     let previousDensity: number | null = null, previousStrokeWeight: number | null = null;
+    let previousPattern: MeshPattern | null = null;
     let nodes: MeshNode[] = [];
     let sprites: HTMLCanvasElement[] = [];
     let iconSize = 68;
@@ -27,7 +28,7 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
       line = style.getPropertyValue('--mesh-line').trim();
       waveColor = style.getPropertyValue('--mesh-wave').trim();
       const fills = ['--mesh-peach', '--mesh-blue', '--mesh-sage'].map(key => style.getPropertyValue(key).trim());
-      sprites = DOODLE_PATHS.map((source, i) => {
+      sprites = getPatternPaths(settingsRef.current.pattern).map((source, i) => {
         const sprite = document.createElement('canvas');
         sprite.width = 160; sprite.height = 160;
         const s = sprite.getContext('2d');
@@ -47,15 +48,17 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
       ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const layout = getMeshLayout(width, settingsRef.current.density);
+      const layout = getMeshLayout(width, settingsRef.current.density, settingsRef.current.pattern);
       const spacing = layout.spacing;
+      const hex = settingsRef.current.pattern === 'honeycomb';
+      const rowSpacing = hex ? spacing * 0.75 : spacing;
       iconSize = layout.iconSize;
-      const columns = Math.ceil(width / spacing); const rows = Math.ceil(height / spacing);
+      const columns = Math.ceil(width / spacing); const rows = Math.ceil(height / rowSpacing);
       nodes = [];
       for (let row = 0; row <= rows; row++) for (let col = 0; col <= columns; col++) {
-        const x = col * spacing + (Math.random() - 0.5) * spacing * layout.jitter;
-        const y = row * spacing + (Math.random() - 0.5) * spacing * layout.jitter;
-        nodes.push({ x, y, originX: x, originY: y, vx: 0, vy: 0, rotation: 0, phase: Math.random() * 6.28, icon: (row * 7 + col * 3) % 10 });
+        const x = col * spacing + (hex && row % 2 ? spacing / 2 : 0) + (Math.random() - 0.5) * spacing * layout.jitter;
+        const y = row * rowSpacing + (Math.random() - 0.5) * spacing * layout.jitter;
+        nodes.push({ x, y, originX: x, originY: y, vx: 0, vy: 0, rotation: 0, phase: Math.random() * 6.28, icon: (row * 7 + col * 3) % getPatternPaths(settingsRef.current.pattern).length });
       }
     }
     function shockwave(x = width / 2, y = height / 2) {
@@ -75,20 +78,23 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
       if (!ctx) return;
       const delta = lastTime ? Math.min((time - lastTime) / 16.667, 2) : 1; lastTime = time;
       const config = settingsRef.current;
-      if (previousDensity !== config.density) { resize(); previousDensity = config.density; }
-      if (previousTheme !== config.dark || previousStrokeWeight !== config.strokeWeight) {
+      const material = getMaterialResponse(config.viscosity, config.force);
+      const patternChanged = previousPattern !== config.pattern;
+      if (previousDensity !== config.density || patternChanged) { resize(); previousDensity = config.density; }
+      if (previousTheme !== config.dark || previousStrokeWeight !== config.strokeWeight || patternChanged) {
         palette(); previousTheme = config.dark; previousStrokeWeight = config.strokeWeight;
       }
+      previousPattern = config.pattern;
       ctx.clearRect(0, 0, width, height);
-      for (const wave of waves) { wave.radius += 7 * delta; wave.strength *= Math.pow(0.985, delta); }
+      for (const wave of waves) { wave.radius += material.waveSpeed * delta; wave.strength *= Math.pow(material.waveDecay, delta); }
       for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; if (w && (w.radius > Math.hypot(width, height) || w.strength < 0.08)) waves.splice(i, 1); }
       for (const node of nodes) {
         if (!reduced.matches) {
-          if (pointer.active) repelNode(node, pointer.x, pointer.y, width < 600 ? 125 : 175, config.force / 9, delta);
+          if (pointer.active) repelNode(node, pointer.x, pointer.y, (width < 600 ? 125 : 175) * material.radiusScale, config.force / 9 * material.impulseScale, delta);
           for (const wave of waves) {
             const dist = Math.hypot(node.x - wave.x, node.y - wave.y);
             if (Math.abs(dist - wave.radius) < 45 && dist > 1) {
-              const force = (1 - Math.abs(dist - wave.radius) / 45) * wave.strength * 3.5 * delta;
+              const force = (1 - Math.abs(dist - wave.radius) / 45) * wave.strength * 3.5 * (config.force / 50) * material.impulseScale * delta;
               node.vx += (node.x - wave.x) / dist * force;
               node.vy += (node.y - wave.y) / dist * force;
             }
@@ -97,14 +103,25 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
         }
       }
       ctx.setLineDash([4, 6]); ctx.lineWidth = 0.75; ctx.strokeStyle = line;
+      const reach = config.connection;
+      const buckets = new Map<string, number[]>();
+      nodes.forEach((node, index) => {
+        const key = `${Math.floor(node.x / reach)},${Math.floor(node.y / reach)}`;
+        const bucket = buckets.get(key) ?? [];
+        bucket.push(index); buckets.set(key, bucket);
+      });
       for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i]; if (!a) continue;
-        for (let j = i + 1; j < nodes.length; j++) {
-          const b = nodes[j]; if (!b) continue;
-          const distance = Math.hypot(a.x - b.x, a.y - b.y);
-          if (distance > config.connection) continue;
-          ctx.globalAlpha = (1 - distance / config.connection) * Math.min(visibility(a.x, a.y), visibility(b.x, b.y)) * 0.6;
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        const cellX = Math.floor(a.x / reach), cellY = Math.floor(a.y / reach);
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+          for (const j of buckets.get(`${cellX + dx},${cellY + dy}`) ?? []) {
+            if (j <= i) continue;
+            const b = nodes[j]; if (!b) continue;
+            const distance = Math.hypot(a.x - b.x, a.y - b.y);
+            if (distance > reach) continue;
+            ctx.globalAlpha = (1 - distance / config.connection) * Math.min(visibility(a.x, a.y), visibility(b.x, b.y)) * 0.6;
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+          }
         }
       }
       ctx.setLineDash([]);
@@ -114,7 +131,7 @@ export function useFluidMeshEngine(canvasRef: RefObject<HTMLCanvasElement | null
       }
       for (const node of nodes) {
         const sprite = sprites[node.icon]; if (!sprite) continue;
-        ctx.save(); ctx.globalAlpha = visibility(node.x, node.y); ctx.translate(node.x, node.y); ctx.rotate(node.rotation);
+        ctx.save(); ctx.globalAlpha = visibility(node.x, node.y); ctx.translate(node.x, node.y); ctx.rotate(config.pattern === 'doodles' ? node.rotation : 0);
         ctx.drawImage(sprite, -iconSize / 2, -iconSize / 2, iconSize, iconSize); ctx.restore();
       }
       ctx.globalAlpha = 1;

@@ -1,16 +1,30 @@
 export const SPRING_STIFFNESS = 0.03;
 export const FLUID_DAMPING = 0.90;
+export function getMaterialResponse(viscosity: number, force = 50) {
+  const gel = Math.min(1, Math.max(0, viscosity - 100) / 100);
+  const compensation = Math.min(1, Math.max(0, force - 50) / 50);
+  return {
+    damping: gel > 0 ? 0.96 - gel * 0.30 : Math.min(0.96, viscosity / 100),
+    spring: SPRING_STIFFNESS * (1 - gel * 0.8),
+    drift: 1 - gel * 0.97,
+    radiusScale: 1 - gel * 0.65 * (1 - compensation * 0.75),
+    impulseScale: 1 - gel * 0.8 * (1 - compensation * 0.7),
+    waveSpeed: 7 * (1 - gel * 0.7),
+    waveDecay: 0.985 - gel * 0.04 * (1 - compensation * 0.65),
+  };
+}
 export interface MeshNode {
   x: number; y: number; originX: number; originY: number;
   vx: number; vy: number; phase: number; icon: number; rotation: number;
 }
 export function stepNode(node: MeshNode, time: number, damping = FLUID_DAMPING, delta = 1) {
-  const homeX = node.originX + Math.sin(time * 0.00045 + node.phase) * 9;
-  const homeY = node.originY + Math.cos(time * 0.00038 + node.phase) * 8;
-  node.vx += (homeX - node.x) * SPRING_STIFFNESS * delta;
-  node.vy += (homeY - node.y) * SPRING_STIFFNESS * delta;
-  node.vx *= Math.pow(damping, delta);
-  node.vy *= Math.pow(damping, delta);
+  const material = getMaterialResponse(damping * 100);
+  const homeX = node.originX + Math.sin(time * 0.00045 + node.phase) * 9 * material.drift;
+  const homeY = node.originY + Math.cos(time * 0.00038 + node.phase) * 8 * material.drift;
+  node.vx += (homeX - node.x) * material.spring * delta;
+  node.vy += (homeY - node.y) * material.spring * delta;
+  node.vx *= Math.pow(material.damping, delta);
+  node.vy *= Math.pow(material.damping, delta);
   node.x += node.vx * delta;
   node.y += node.vy * delta;
   node.rotation += (Math.max(-0.3, Math.min(0.3, node.vx * 0.025)) - node.rotation) * 0.08 * delta;

@@ -21,3 +21,22 @@ export const DOODLE_PATHS = [
   // Isometric cube
   'M24 3 L44 14 L44 36 L24 47 L4 36 L4 14 Z M4 14 L24 25 L44 14 M24 25 L24 47 M14 9 L34 20 M14 20 L34 9 M14 20 L14 41 M34 20 L34 41',
 ] as const;
+
+// Complementary edge terminals form continuous circuits on the square lattice.
+export const CIRCUIT_PATHS = [
+  'M0 24 H15 V10 H24 V0 M24 48 V38 H33 V24 H48 M19 19 H29 V29 H19 Z M0 0 H48 V48 H0 Z',
+  'M0 24 H10 V34 H24 V48 M24 0 V14 H38 V24 H48 M20 20 H28 V28 H20 Z M0 0 H48 V48 H0 Z',
+  'M0 24 H17 M31 24 H48 M24 0 V17 M24 31 V48 M24 17 A7 7 0 1 0 24 31 A7 7 0 1 0 24 17 M0 0 H48 V48 H0 Z',
+  'M0 24 H12 V12 H24 V0 M24 48 V36 H36 V24 H48 M17 31 L24 17 L31 31 Z M0 0 H48 V48 H0 Z',
+];
+// Hexagonal cells tile in staggered rows; symbols evoke creation, networks and energy.
+const HEX = 'M24 0 L48 12 L48 36 L24 48 L0 36 L0 12 Z ';
+export const HONEYCOMB_PATHS = [
+  HEX + 'M24 0 V14 M48 36 L33 28 M0 36 L15 28 M24 14 L34 20 L34 29 L24 35 L14 29 L14 20 Z M14 20 L24 26 L34 20 M24 26 V35',
+  HEX + 'M24 12 L27 21 L36 24 L27 27 L24 36 L21 27 L12 24 L21 21 Z',
+  HEX + 'M24 0 V15 M0 36 L16 27 M48 36 L32 27 M24 16 A8 8 0 1 0 24 32 A8 8 0 1 0 24 16 M21 24 H27 M24 21 V27',
+  HEX + 'M17 17 L12 24 L17 31 M31 17 L36 24 L31 31 M27 16 L21 32',
+];
+export function getPatternPaths(pattern: import('./settings').MeshPattern): readonly string[] {
+  return pattern === 'circuits' ? CIRCUIT_PATHS : pattern === 'honeycomb' ? HONEYCOMB_PATHS : DOODLE_PATHS;
+}

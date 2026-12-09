@@ -24,3 +24,21 @@ describe('Regras de densidade e peso do traço', () => {
     expect(getIconStrokeWidth(500)).toBe(3.125);
   });
 });
+
+describe('Malha compacta de 200%', () => {
+  it('aproxima os desenhos a 1,5 px em repouso e remove a aleatoriedade em 200%', () => {
+    for (const width of [430, 1440]) {
+      const layout = getMeshLayout(width, 200);
+      expect(layout.spacing - layout.iconSize * 0.6).toBeCloseTo(1.5);
+      expect(layout.jitter).toBe(0);
+      expect(getMeshLayout(width, 300)).toEqual(layout);
+    }
+  });
+  it('alinha os padrões geométricos em 200% com o mesmo espaço mínimo', () => {
+    for (const pattern of ['circuits', 'honeycomb'] as const) {
+      const layout = getMeshLayout(430, 200, pattern);
+      expect(layout.spacing).toBeCloseTo(35.7);
+      expect(layout.jitter).toBe(0);
+    }
+  });
+});
